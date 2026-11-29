@@ -14,6 +14,11 @@ import { fileURLToPath } from "node:url";
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+// Cap the entry size at 1 MiB: a front-page image at 1024x1024 should be
+// well under this, and refusing an oversized file keeps a bad render or an
+// accidental replacement from ever reaching the output directory.
+const MAX_ENTRY_BYTES = 1_048_576;
+
 // CRC-32 (IEEE 802.3, polynomial 0xEDB88320), built once at startup.
 const CRC_TABLE: Uint32Array = (() => {
   const table = new Uint32Array(256);
@@ -112,6 +117,11 @@ function main(): void {
   const here = dirname(fileURLToPath(import.meta.url));
   const sourcePath = join(here, "entry.png");
   const source = readFileSync(sourcePath);
+  if (source.length > MAX_ENTRY_BYTES) {
+    fail(
+      `entry.png is ${source.length} bytes, over the ${MAX_ENTRY_BYTES}-byte limit`,
+    );
+  }
   const { width, height } = validatePng(source);
 
   const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
